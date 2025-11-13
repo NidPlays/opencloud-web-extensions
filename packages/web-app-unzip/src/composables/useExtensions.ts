@@ -2,8 +2,8 @@ import { ActionExtension } from '@opencloud-eu/web-pkg'
 import { computed, unref } from 'vue'
 import { useUnzipAction } from './useUnzipAction'
 
-export const useExtensions = () => {
-  const action = useUnzipAction()
+export const useExtensions = (maxSizeMB: number) => {
+  const action = useUnzipAction(maxSizeMB)
 
   const actionExtension = computed<ActionExtension>(() => {
     return {

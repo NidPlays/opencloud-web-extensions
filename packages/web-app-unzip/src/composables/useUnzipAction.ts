@@ -21,6 +21,7 @@ import * as zip from '@zip.js/zip.js'
 import workerUrl from '@zip.js/zip.js/dist/zip-web-worker.js?worker&url'
 import untar from 'js-untar'
 import pako from 'pako'
+import bzip2 from 'bzip2'
 
 const SUPPORTED_MIME_TYPES = [
   'application/zip',
@@ -31,9 +32,8 @@ const SUPPORTED_MIME_TYPES = [
   'application/x-bzip2',
   'application/x-bzip'
 ]
-const MAX_SIZE_MB = 1024 // in mb (1GB)
 
-export const useUnzipAction = () => {
+export const useUnzipAction = (maxSizeMB: number) => {
   const { $gettext, current: currentLanguage } = useGettext()
   const clientService = useClientService()
   const loadingService = useLoadingService()
@@ -109,6 +109,14 @@ export const useUnzipAction = () => {
     return extractTarArchive(decompressed.buffer)
   }
 
+  const extractTarBz2Archive = async (arrayBuffer: ArrayBuffer): Promise<OcMinimalUppyFile[]> => {
+    // Decompress bzip2 first
+    const compressed = new Uint8Array(arrayBuffer)
+    const decompressed = bzip2.decompress(compressed)
+    // Then extract tar
+    return extractTarArchive(decompressed.buffer as ArrayBuffer)
+  }
+
   const extractZipArchive = async (fileBlob: File): Promise<OcMinimalUppyFile[]> => {
     let zipReader: zip.ZipReader<zip.BlobReader>
 
@@ -180,11 +188,8 @@ export const useUnzipAction = () => {
         const arrayBuffer = await fileBlob.arrayBuffer()
         filesToUpload = await extractTarGzArchive(arrayBuffer)
       } else if (archiveType === 'tar.bz2') {
-        showErrorMessage({
-          title: $gettext('Bzip2 archives are not yet supported'),
-          errors: [new Error()]
-        })
-        return
+        const arrayBuffer = await fileBlob.arrayBuffer()
+        filesToUpload = await extractTarBz2Archive(arrayBuffer)
       } else {
         showErrorMessage({
           title: $gettext('Unsupported archive format'),
@@ -218,12 +223,12 @@ export const useUnzipAction = () => {
       },
       isDisabled: ({ resources }) => {
         const archiveSize = Number(resources[0].size || 0)
-        const maxSize = MAX_SIZE_MB * 1000000
+        const maxSize = maxSizeMB * 1000000
         return archiveSize > maxSize
       },
       disabledTooltip: () =>
         $gettext('Archive exceeds the maximum size of %{maxSize}', {
-          maxSize: formatFileSize(MAX_SIZE_MB * 1000000, currentLanguage)
+          maxSize: formatFileSize(maxSizeMB * 1000000, currentLanguage)
         }),
       isVisible: ({ resources }) => {
         if (resources.length !== 1) {

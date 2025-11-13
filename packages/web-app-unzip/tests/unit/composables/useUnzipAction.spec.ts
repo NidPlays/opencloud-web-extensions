@@ -30,7 +30,7 @@ describe('unzip action', () => {
       getWrapper({
         currentFolder: mock<Resource>({ canUpload: () => true }),
         setup: (action) => {
-          const resource = mock<Resource>({ mimeType: 'image/png' })
+          const resource = mock<Resource>({ name: 'file.png', mimeType: 'image/png' })
           expect(unref(action).isVisible({ space, resources: [resource] })).toBeFalsy()
         }
       })
@@ -39,7 +39,7 @@ describe('unzip action', () => {
       getWrapper({
         currentFolder: mock<Resource>({ canUpload: () => false }),
         setup: (action) => {
-          const resource = mock<Resource>({ mimeType: 'application/zip' })
+          const resource = mock<Resource>({ name: 'file.zip', mimeType: 'application/zip' })
           expect(unref(action).isVisible({ space, resources: [resource] })).toBeFalsy()
         }
       })
@@ -48,14 +48,59 @@ describe('unzip action', () => {
       getWrapper({
         currentFolder: mock<Resource>({ canUpload: () => true }),
         setup: (action) => {
-          const resource = mock<Resource>({ mimeType: 'application/zip' })
+          const resource = mock<Resource>({ name: 'file.zip', mimeType: 'application/zip' })
+          expect(unref(action).isVisible({ space, resources: [resource] })).toBeTruthy()
+        }
+      })
+    })
+    it('is true when user can upload and resource is a tar file', () => {
+      getWrapper({
+        currentFolder: mock<Resource>({ canUpload: () => true }),
+        setup: (action) => {
+          const resource = mock<Resource>({ name: 'file.tar', mimeType: 'application/x-tar' })
+          expect(unref(action).isVisible({ space, resources: [resource] })).toBeTruthy()
+        }
+      })
+    })
+    it('is true when user can upload and resource is a tar.gz file', () => {
+      getWrapper({
+        currentFolder: mock<Resource>({ canUpload: () => true }),
+        setup: (action) => {
+          const resource = mock<Resource>({ name: 'file.tar.gz', mimeType: 'application/gzip' })
+          expect(unref(action).isVisible({ space, resources: [resource] })).toBeTruthy()
+        }
+      })
+    })
+    it('is true when user can upload and resource is a tgz file', () => {
+      getWrapper({
+        currentFolder: mock<Resource>({ canUpload: () => true }),
+        setup: (action) => {
+          const resource = mock<Resource>({ name: 'file.tgz', mimeType: 'application/x-compressed-tar' })
+          expect(unref(action).isVisible({ space, resources: [resource] })).toBeTruthy()
+        }
+      })
+    })
+    it('is true when user can upload and resource is a tar.bz2 file', () => {
+      getWrapper({
+        currentFolder: mock<Resource>({ canUpload: () => true }),
+        setup: (action) => {
+          const resource = mock<Resource>({ name: 'file.tar.bz2', mimeType: 'application/x-bzip2' })
+          expect(unref(action).isVisible({ space, resources: [resource] })).toBeTruthy()
+        }
+      })
+    })
+    it('is true when mime type is unknown but extension is .tar.gz', () => {
+      getWrapper({
+        currentFolder: mock<Resource>({ canUpload: () => true }),
+        setup: (action) => {
+          const resource = mock<Resource>({ name: 'file.tar.gz', mimeType: 'application/octet-stream' })
           expect(unref(action).isVisible({ space, resources: [resource] })).toBeTruthy()
         }
       })
     })
   })
   describe('isDisabled', () => {
-    it('is false when the resource is <=64 mb', () => {
+    it('is false when the resource is <=1024 mb', () => {
       getWrapper({
         setup: (action) => {
           const resource = mock<Resource>({ size: 1000 })
@@ -63,10 +108,19 @@ describe('unzip action', () => {
         }
       })
     })
-    it('is true when the resource is >64 mb', () => {
+    it('is true when the resource is >1024 mb', () => {
       getWrapper({
         setup: (action) => {
-          const resource = mock<Resource>({ size: 65 * 1000000 })
+          const resource = mock<Resource>({ size: 1025 * 1000000 })
+          expect(unref(action).isDisabled({ space, resources: [resource] })).toBeTruthy()
+        }
+      })
+    })
+    it('respects custom maxSizeMB configuration', () => {
+      getWrapper({
+        maxSizeMB: 512,
+        setup: (action) => {
+          const resource = mock<Resource>({ size: 513 * 1000000 })
           expect(unref(action).isDisabled({ space, resources: [resource] })).toBeTruthy()
         }
       })
@@ -77,7 +131,7 @@ describe('unzip action', () => {
       getWrapper({
         zipEntries: [mock<zip.Entry>({ encrypted: true })],
         setup: async (action) => {
-          const resource = mock<Resource>({ name: '' })
+          const resource = mock<Resource>({ name: 'archive.zip', mimeType: 'application/zip' })
           await unref(action).handler({ space, resources: [resource] })
 
           const { showErrorMessage } = useMessages()
@@ -95,7 +149,7 @@ describe('unzip action', () => {
       getWrapper({
         zipEntries: [zipEntry],
         setup: async (action) => {
-          const resource = mock<Resource>({ name: '' })
+          const resource = mock<Resource>({ name: 'archive.zip', mimeType: 'application/zip' })
           await unref(action).handler({ space, resources: [resource] })
 
           const { showErrorMessage } = useMessages()
@@ -114,7 +168,7 @@ describe('unzip action', () => {
       getWrapper({
         zipEntries: [zipEntry],
         setup: async (action, { $clientService, $uppyService }) => {
-          const resource = mock<Resource>({ name: '' })
+          const resource = mock<Resource>({ name: 'archive.zip', mimeType: 'application/zip' })
           const rootFolder = { path: '' } as Resource
           $clientService.webdav.createFolder.mockResolvedValue(rootFolder)
           await unref(action).handler({ space, resources: [resource] })
@@ -127,13 +181,25 @@ describe('unzip action', () => {
         }
       })
     })
+    it('shows an error message for unsupported archive format', () => {
+      getWrapper({
+        setup: async (action) => {
+          const resource = mock<Resource>({ name: 'file.rar', mimeType: 'application/x-rar' })
+          await unref(action).handler({ space, resources: [resource] })
+
+          const { showErrorMessage } = useMessages()
+          expect(showErrorMessage).toHaveBeenCalledTimes(1)
+        }
+      })
+    })
   })
 })
 
 function getWrapper({
   setup,
   currentFolder = mock<Resource>({ path: '' }),
-  zipEntries = []
+  zipEntries = [],
+  maxSizeMB = 1024
 }: {
   setup: (
     instance: ReturnType<typeof useUnzipAction>,
@@ -141,6 +207,7 @@ function getWrapper({
   ) => void
   currentFolder?: Resource
   zipEntries?: zip.Entry[]
+  maxSizeMB?: number
 }) {
   closeMock = vi.fn()
   getEntriesMock = vi.fn().mockResolvedValue(zipEntries)
@@ -154,7 +221,7 @@ function getWrapper({
   return {
     wrapper: getComposableWrapper(
       () => {
-        const instance = useUnzipAction()
+        const instance = useUnzipAction(maxSizeMB)
         setup(instance, mocks)
       },
       {

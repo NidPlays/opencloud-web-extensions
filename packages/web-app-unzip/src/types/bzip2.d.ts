@@ -1,0 +1,4 @@
+declare module 'bzip2' {
+  export function decompress(data: Uint8Array): Uint8Array
+  export function compress(data: Uint8Array): Uint8Array
+}
