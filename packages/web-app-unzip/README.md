@@ -6,7 +6,7 @@ This application provides a way to extract various archive formats on the client
 - Gzip compressed TAR archives (.tar.gz, .tgz)
 - Bzip2 compressed TAR archives (.tar.bz2, .tbz2)
 
-The extraction utilizes web workers (for ZIP files) to ensure the web UI stays responsive during the process.
+The extraction utilizes web workers for all archive formats to ensure the web UI stays responsive during the process, even when extracting large files.
 
 ## Configuration
 

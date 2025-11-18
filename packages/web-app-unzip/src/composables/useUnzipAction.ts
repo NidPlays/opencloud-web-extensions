@@ -18,10 +18,9 @@ import { useGettext } from 'vue3-gettext'
 import { extractNameWithoutExtension, urlJoin } from '@opencloud-eu/web-client'
 import * as uuid from 'uuid'
 import * as zip from '@zip.js/zip.js'
-import workerUrl from '@zip.js/zip.js/dist/zip-web-worker.js?worker&url'
-import untar from 'js-untar'
-import pako from 'pako'
-import bzip2 from 'bzip2'
+import zipWorkerUrl from '@zip.js/zip.js/dist/zip-web-worker.js?worker&url'
+import TarWorker from '../workers/tar-worker?worker'
+import type { TarWorkerMessage, TarWorkerResponse } from '../workers/tar-worker'
 
 const SUPPORTED_MIME_TYPES = [
   'application/zip',
@@ -84,37 +83,54 @@ export const useUnzipAction = (maxSizeMB: number) => {
     return null
   }
 
-  const extractTarArchive = async (arrayBuffer: ArrayBuffer): Promise<OcMinimalUppyFile[]> => {
-    const files = await untar(arrayBuffer)
-    return files
-      .filter((file) => file.type !== '5') // Filter out directories (type '5')
-      .map((file) => {
-        const path = dirname(file.name)
-        const name = path === '.' ? file.name : file.name.substring(path.length + 1)
+  const extractTarWithWorker = async (
+    arrayBuffer: ArrayBuffer,
+    archiveType: 'tar' | 'tar.gz' | 'tar.bz2'
+  ): Promise<OcMinimalUppyFile[]> => {
+    return new Promise((resolve, reject) => {
+      const worker = new TarWorker()
 
-        return {
-          name,
-          data: new Blob([file.buffer]),
-          meta: {
-            ...(path !== '.' && { webkitRelativePath: file.name })
-          }
-        } as unknown as OcMinimalUppyFile
-      })
-  }
+      worker.onmessage = (e: MessageEvent<TarWorkerResponse>) => {
+        const response = e.data
 
-  const extractTarGzArchive = async (arrayBuffer: ArrayBuffer): Promise<OcMinimalUppyFile[]> => {
-    // Decompress gzip first
-    const decompressed = pako.ungzip(new Uint8Array(arrayBuffer))
-    // Then extract tar
-    return extractTarArchive(decompressed.buffer)
-  }
+        if (response.type === 'error') {
+          worker.terminate()
+          reject(new Error(response.error || 'Unknown error during extraction'))
+          return
+        }
 
-  const extractTarBz2Archive = async (arrayBuffer: ArrayBuffer): Promise<OcMinimalUppyFile[]> => {
-    // Decompress bzip2 first
-    const compressed = new Uint8Array(arrayBuffer)
-    const decompressed = bzip2.decompress(compressed)
-    // Then extract tar
-    return extractTarArchive(decompressed.buffer as ArrayBuffer)
+        if (response.type === 'success' && response.files) {
+          const uppyFiles = response.files.map((file) => {
+            const path = dirname(file.name)
+            const name = path === '.' ? file.name : file.name.substring(path.length + 1)
+
+            return {
+              name,
+              data: new Blob([file.buffer]),
+              meta: {
+                ...(path !== '.' && { webkitRelativePath: file.name })
+              }
+            } as unknown as OcMinimalUppyFile
+          })
+
+          worker.terminate()
+          resolve(uppyFiles)
+        }
+      }
+
+      worker.onerror = (error) => {
+        worker.terminate()
+        reject(error)
+      }
+
+      const message: TarWorkerMessage = {
+        type: 'extract',
+        archiveType,
+        arrayBuffer
+      }
+
+      worker.postMessage(message, { transfer: [arrayBuffer] })
+    })
   }
 
   const extractZipArchive = async (fileBlob: File): Promise<OcMinimalUppyFile[]> => {
@@ -124,7 +140,7 @@ export const useUnzipAction = (maxSizeMB: number) => {
       zip.configure({
         chunkSize: 128,
         useWebWorkers: true,
-        workerURI: workerUrl
+        workerURI: zipWorkerUrl
       })
 
       const blobReader = new zip.BlobReader(fileBlob)
@@ -181,15 +197,9 @@ export const useUnzipAction = (maxSizeMB: number) => {
       // Extract based on archive type
       if (archiveType === 'zip') {
         filesToUpload = await extractZipArchive(fileBlob)
-      } else if (archiveType === 'tar') {
+      } else if (archiveType === 'tar' || archiveType === 'tar.gz' || archiveType === 'tar.bz2') {
         const arrayBuffer = await fileBlob.arrayBuffer()
-        filesToUpload = await extractTarArchive(arrayBuffer)
-      } else if (archiveType === 'tar.gz') {
-        const arrayBuffer = await fileBlob.arrayBuffer()
-        filesToUpload = await extractTarGzArchive(arrayBuffer)
-      } else if (archiveType === 'tar.bz2') {
-        const arrayBuffer = await fileBlob.arrayBuffer()
-        filesToUpload = await extractTarBz2Archive(arrayBuffer)
+        filesToUpload = await extractTarWithWorker(arrayBuffer, archiveType)
       } else {
         showErrorMessage({
           title: $gettext('Unsupported archive format'),
