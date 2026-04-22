@@ -9,7 +9,10 @@ export default defineWebApplication({
   setup({ applicationConfig }) {
     const { $gettext } = useGettext()
 
-    const maxSizeMB = applicationConfig?.maxSizeMB ?? DEFAULT_MAX_SIZE_MB
+    const configValue = Number(applicationConfig?.maxSizeMB)
+    const maxSizeMB = Number.isFinite(configValue) && configValue > 0
+      ? configValue
+      : DEFAULT_MAX_SIZE_MB
     const extensions = useExtensions(maxSizeMB)
 
     return {

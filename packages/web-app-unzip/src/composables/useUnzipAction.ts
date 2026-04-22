@@ -70,11 +70,20 @@ export const useUnzipAction = (maxSizeMB: number) => {
       return 'zip'
     }
     if (lowerName.endsWith('.tar.gz') || lowerName.endsWith('.tgz') ||
-        lowerMime.includes('gzip') || lowerMime.includes('x-compressed-tar')) {
+        lowerMime === 'application/x-compressed-tar') {
       return 'tar.gz'
     }
-    if (lowerName.endsWith('.tar.bz2') || lowerName.endsWith('.tbz2') ||
-        lowerMime.includes('bzip')) {
+    if (lowerName.endsWith('.tar.bz2') || lowerName.endsWith('.tbz2')) {
+      return 'tar.bz2'
+    }
+    // Fall back to MIME-based detection for gzip/bzip only if the extension
+    // looks tar-related, to avoid misclassifying standalone .gz/.bz2 files.
+    if ((lowerMime.includes('gzip') || lowerMime.includes('x-compressed-tar')) &&
+        (lowerName.includes('.tar') || lowerName.endsWith('.tgz'))) {
+      return 'tar.gz'
+    }
+    if (lowerMime.includes('bzip') &&
+        (lowerName.includes('.tar') || lowerName.endsWith('.tbz2'))) {
       return 'tar.bz2'
     }
     if (lowerMime === 'application/x-tar' || lowerName.endsWith('.tar')) {
@@ -99,8 +108,9 @@ export const useUnzipAction = (maxSizeMB: number) => {
           return
         }
 
-        if (response.type === 'success' && response.files) {
-          const uppyFiles = response.files.map((file) => {
+        if (response.type === 'success') {
+          const files = response.files ?? []
+          const uppyFiles = files.map((file) => {
             const path = dirname(file.name)
             const name = path === '.' ? file.name : file.name.substring(path.length + 1)
 
