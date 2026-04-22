@@ -29,7 +29,7 @@ self.onmessage = async (e: MessageEvent<TarWorkerMessage>) => {
       tarBuffer = decompressed.buffer
     } else if (archiveType === 'tar.bz2') {
       const compressed = new Uint8Array(arrayBuffer)
-      const decompressed = bzip2.decompress(compressed)
+      const decompressed = bzip2.simple(bzip2.array(compressed))
       tarBuffer = decompressed.buffer as ArrayBuffer
     }
 
