@@ -13,7 +13,7 @@
   },
   "dependencies": {
     "@zip.js/zip.js": "2.8.10",
-    "js-untar": "^2.0.0",
+    "bzip2": "^0.1.1",
     "pako": "^2.1.0"
   },
   "devDependencies": {

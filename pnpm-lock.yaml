@@ -246,6 +246,9 @@ importers:
       '@zip.js/zip.js':
         specifier: 2.8.10
         version: 2.8.10
+      bzip2:
+        specifier: ^0.1.1
+        version: 0.1.1
       js-untar:
         specifier: ^2.0.0
         version: 2.0.0
@@ -1630,6 +1633,9 @@ packages:
 
   byte-length@1.0.2:
     resolution: {integrity: sha512-ovBpjmsgd/teRmgcPh23d4gJvxDoXtAzEL9xTfMU8Yc2kqCDb7L9jAG0XHl1nzuGl+h3ebCIF1i62UFyA9V/2Q==}
+
+  bzip2@0.1.1:
+    resolution: {integrity: sha512-wMvOIQ5jX3ikcCxWO1HjYVOAB+sjKzMTYLQmFPi4d6GBF01cYpnIwQ4RaDX4F3QSJeiB6gFqt5hh9fbebCSspw==}
 
   caf@15.0.1:
     resolution: {integrity: sha512-Xp/IK6vMwujxWZXra7djdYzPdPnEQKa7Mudu2wZgDQ3TJry1I0TgtjEgwZHpoBcMp68j4fb0/FZ1SJyMEgJrXQ==}
@@ -4983,6 +4989,8 @@ snapshots:
   buffer-from@1.1.2: {}
 
   byte-length@1.0.2: {}
+
+  bzip2@0.1.1: {}
 
   caf@15.0.1: {}
 

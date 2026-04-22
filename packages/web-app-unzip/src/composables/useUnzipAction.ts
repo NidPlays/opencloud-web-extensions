@@ -18,9 +18,9 @@ import { useGettext } from 'vue3-gettext'
 import { extractNameWithoutExtension, urlJoin } from '@opencloud-eu/web-client'
 import * as uuid from 'uuid'
 import * as zip from '@zip.js/zip.js'
-import workerUrl from '@zip.js/zip.js/dist/zip-web-worker.js?worker&url'
-import untar from 'js-untar'
-import pako from 'pako'
+import zipWorkerUrl from '@zip.js/zip.js/dist/zip-web-worker.js?worker&url'
+import TarWorker from '../workers/tar-worker?worker'
+import type { TarWorkerMessage, TarWorkerResponse } from '../workers/tar-worker'
 
 const SUPPORTED_MIME_TYPES = [
   'application/zip',
@@ -31,9 +31,8 @@ const SUPPORTED_MIME_TYPES = [
   'application/x-bzip2',
   'application/x-bzip'
 ]
-const MAX_SIZE_MB = 1024 // in mb (1GB)
 
-export const useUnzipAction = () => {
+export const useUnzipAction = (maxSizeMB: number) => {
   const { $gettext, current: currentLanguage } = useGettext()
   const clientService = useClientService()
   const loadingService = useLoadingService()
@@ -71,11 +70,20 @@ export const useUnzipAction = () => {
       return 'zip'
     }
     if (lowerName.endsWith('.tar.gz') || lowerName.endsWith('.tgz') ||
-        lowerMime.includes('gzip') || lowerMime.includes('x-compressed-tar')) {
+        lowerMime === 'application/x-compressed-tar') {
       return 'tar.gz'
     }
-    if (lowerName.endsWith('.tar.bz2') || lowerName.endsWith('.tbz2') ||
-        lowerMime.includes('bzip')) {
+    if (lowerName.endsWith('.tar.bz2') || lowerName.endsWith('.tbz2')) {
+      return 'tar.bz2'
+    }
+    // Fall back to MIME-based detection for gzip/bzip only if the extension
+    // looks tar-related, to avoid misclassifying standalone .gz/.bz2 files.
+    if ((lowerMime.includes('gzip') || lowerMime.includes('x-compressed-tar')) &&
+        (lowerName.includes('.tar') || lowerName.endsWith('.tgz'))) {
+      return 'tar.gz'
+    }
+    if (lowerMime.includes('bzip') &&
+        (lowerName.includes('.tar') || lowerName.endsWith('.tbz2'))) {
       return 'tar.bz2'
     }
     if (lowerMime === 'application/x-tar' || lowerName.endsWith('.tar')) {
@@ -84,29 +92,55 @@ export const useUnzipAction = () => {
     return null
   }
 
-  const extractTarArchive = async (arrayBuffer: ArrayBuffer): Promise<OcMinimalUppyFile[]> => {
-    const files = await untar(arrayBuffer)
-    return files
-      .filter((file) => file.type !== '5') // Filter out directories (type '5')
-      .map((file) => {
-        const path = dirname(file.name)
-        const name = path === '.' ? file.name : file.name.substring(path.length + 1)
+  const extractTarWithWorker = async (
+    arrayBuffer: ArrayBuffer,
+    archiveType: 'tar' | 'tar.gz' | 'tar.bz2'
+  ): Promise<OcMinimalUppyFile[]> => {
+    return new Promise((resolve, reject) => {
+      const worker = new TarWorker()
 
-        return {
-          name,
-          data: new Blob([file.buffer]),
-          meta: {
-            ...(path !== '.' && { webkitRelativePath: file.name })
-          }
-        } as unknown as OcMinimalUppyFile
-      })
-  }
+      worker.onmessage = (e: MessageEvent<TarWorkerResponse>) => {
+        const response = e.data
 
-  const extractTarGzArchive = async (arrayBuffer: ArrayBuffer): Promise<OcMinimalUppyFile[]> => {
-    // Decompress gzip first
-    const decompressed = pako.ungzip(new Uint8Array(arrayBuffer))
-    // Then extract tar
-    return extractTarArchive(decompressed.buffer)
+        if (response.type === 'error') {
+          worker.terminate()
+          reject(new Error(response.error || 'Unknown error during extraction'))
+          return
+        }
+
+        if (response.type === 'success') {
+          const files = response.files ?? []
+          const uppyFiles = files.map((file) => {
+            const path = dirname(file.name)
+            const name = path === '.' ? file.name : file.name.substring(path.length + 1)
+
+            return {
+              name,
+              data: new Blob([file.buffer]),
+              meta: {
+                ...(path !== '.' && { webkitRelativePath: file.name })
+              }
+            } as unknown as OcMinimalUppyFile
+          })
+
+          worker.terminate()
+          resolve(uppyFiles)
+        }
+      }
+
+      worker.onerror = (error) => {
+        worker.terminate()
+        reject(error)
+      }
+
+      const message: TarWorkerMessage = {
+        type: 'extract',
+        archiveType,
+        arrayBuffer
+      }
+
+      worker.postMessage(message, { transfer: [arrayBuffer] })
+    })
   }
 
   const extractZipArchive = async (fileBlob: File): Promise<OcMinimalUppyFile[]> => {
@@ -116,7 +150,7 @@ export const useUnzipAction = () => {
       zip.configure({
         chunkSize: 128,
         useWebWorkers: true,
-        workerURI: workerUrl
+        workerURI: zipWorkerUrl
       })
 
       const blobReader = new zip.BlobReader(fileBlob)
@@ -173,18 +207,9 @@ export const useUnzipAction = () => {
       // Extract based on archive type
       if (archiveType === 'zip') {
         filesToUpload = await extractZipArchive(fileBlob)
-      } else if (archiveType === 'tar') {
+      } else if (archiveType === 'tar' || archiveType === 'tar.gz' || archiveType === 'tar.bz2') {
         const arrayBuffer = await fileBlob.arrayBuffer()
-        filesToUpload = await extractTarArchive(arrayBuffer)
-      } else if (archiveType === 'tar.gz') {
-        const arrayBuffer = await fileBlob.arrayBuffer()
-        filesToUpload = await extractTarGzArchive(arrayBuffer)
-      } else if (archiveType === 'tar.bz2') {
-        showErrorMessage({
-          title: $gettext('Bzip2 archives are not yet supported'),
-          errors: [new Error()]
-        })
-        return
+        filesToUpload = await extractTarWithWorker(arrayBuffer, archiveType)
       } else {
         showErrorMessage({
           title: $gettext('Unsupported archive format'),
@@ -218,12 +243,12 @@ export const useUnzipAction = () => {
       },
       isDisabled: ({ resources }) => {
         const archiveSize = Number(resources[0].size || 0)
-        const maxSize = MAX_SIZE_MB * 1000000
+        const maxSize = maxSizeMB * 1000000
         return archiveSize > maxSize
       },
       disabledTooltip: () =>
         $gettext('Archive exceeds the maximum size of %{maxSize}', {
-          maxSize: formatFileSize(MAX_SIZE_MB * 1000000, currentLanguage)
+          maxSize: formatFileSize(maxSizeMB * 1000000, currentLanguage)
         }),
       isVisible: ({ resources }) => {
         if (resources.length !== 1) {
