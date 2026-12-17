@@ -1,7 +1,10 @@
-FROM nginx@sha256:1beed3ca46acebe9d3fb62e9067f03d05d5bfa97a00f30938a0a3580563272ad
+FROM busybox@sha256:850f8d5ddea5167d5818f023fbbf809d9dcffc9d3c844e597e26b27b401ab7d5
+
+ARG APP_PATH
+ARG APP_NAME
 
 LABEL maintainer="OpenCloud GmbH <devops@opencloud.eu>" \
-  org.opencontainers.image.title="OpenCloud Web Extensions" \
+  org.opencontainers.image.title="OpenCloud Web Extensions - $APP_NAME" \
   org.opencontainers.image.description="OpenCloud Web Extensions" \
   org.opencontainers.image.vendor="OpenCloud GmbH" \
   org.opencontainers.image.authors="OpenCloud GmbH" \
@@ -10,15 +13,9 @@ LABEL maintainer="OpenCloud GmbH <devops@opencloud.eu>" \
   org.opencontainers.image.url="https://hub.docker.com/r/opencloudeu/web-extensions" \
   org.opencontainers.image.source="https://github.com/opencloud-eu/web-extensions"
 
-ARG app_path
-ARG app_name
+ADD $APP_PATH /web/apps/$APP_NAME
+# backwards compatibility: previous images used nginx and served from /usr/share/nginx/html
+RUN mkdir -p /usr/share/nginx/html && ln -s /web/apps /usr/share/nginx/html/apps \
+  && find /web/apps
 
-RUN rm -f /usr/share/nginx/html/*
-
-ADD $app_path /usr/share/nginx/html/$app_name
-RUN find /usr/share/nginx/html
-
-STOPSIGNAL SIGTERM
-
-CMD ["nginx", "-g", "daemon off;"]
-WORKDIR /usr/share/nginx/html
+WORKDIR /web/apps

@@ -1,0 +1,24 @@
+{
+  "name": "web-app-calculator",
+  "version": "2.1.0",
+  "private": true,
+  "description": "OpenCloud Web calculator search provider",
+  "license": "AGPL-3.0",
+  "type": "module",
+  "scripts": {
+    "build": "pnpm vite build",
+    "build:w": "pnpm vite build --watch --mode development",
+    "check:types": "vue-tsc --noEmit",
+    "test:unit": "NODE_OPTIONS=--unhandled-rejections=throw vitest"
+  },
+  "dependencies": {
+    "mathjs": "^15.0.0"
+  },
+  "devDependencies": {
+    "@opencloud-eu/web-client": "^9.0.0",
+    "@opencloud-eu/web-pkg": "^9.0.0",
+    "@vueuse/core": "^15.0.0",
+    "vue": "^3.4.21",
+    "vue3-gettext": "^4.0.0"
+  }
+}

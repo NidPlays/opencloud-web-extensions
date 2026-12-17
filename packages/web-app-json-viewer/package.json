@@ -1,6 +1,6 @@
 {
   "name": "json-viewer",
-  "version": "1.0.2",
+  "version": "2.1.0",
   "private": true,
   "description": "OpenCloud Web json-viewer",
   "license": "AGPL-3.0",
@@ -15,9 +15,10 @@
     "vanilla-jsoneditor": "^3.0.0"
   },
   "devDependencies": {
-    "@opencloud-eu/web-client": "^4.0.0",
-    "@opencloud-eu/web-pkg": "^4.0.0",
+    "@opencloud-eu/web-client": "^9.0.0",
+    "@opencloud-eu/web-pkg": "^9.0.0",
+    "sass-embedded": "^1.98.0",
     "vue": "^3.4.21",
-    "vue3-gettext": "^2.4.0"
+    "vue3-gettext": "^4.0.0"
   }
 }

@@ -34,6 +34,66 @@ export default defineConfig({
   /* Configure projects for major browsers */
   projects: [
     {
+      name: 'excalidraw-chromium',
+      testDir: './packages/web-app-excalidraw/tests/e2e',
+      use: { ...devices['Desktop Chrome'], browserName: 'chromium', ignoreHTTPSErrors: true }
+    },
+    {
+      name: 'excalidraw-firefox',
+      testDir: './packages/web-app-excalidraw/tests/e2e',
+      use: { ...devices['Desktop Firefox'], browserName: 'firefox', ignoreHTTPSErrors: true }
+    },
+    {
+      name: 'excalidraw-webkit',
+      testDir: './packages/web-app-excalidraw/tests/e2e',
+      use: { ...devices['Desktop Safari'], browserName: 'webkit', ignoreHTTPSErrors: true }
+    },
+    {
+      name: 'apollon-chromium',
+      testDir: './packages/web-app-apollon/tests/e2e',
+      use: { ...devices['Desktop Chrome'], browserName: 'chromium', ignoreHTTPSErrors: true }
+    },
+    {
+      name: 'apollon-firefox',
+      testDir: './packages/web-app-apollon/tests/e2e',
+      use: { ...devices['Desktop Firefox'], browserName: 'firefox', ignoreHTTPSErrors: true }
+    },
+    {
+      name: 'apollon-webkit',
+      testDir: './packages/web-app-apollon/tests/e2e',
+      use: { ...devices['Desktop Safari'], browserName: 'webkit', ignoreHTTPSErrors: true }
+    },
+    {
+      name: 'calculator-chromium',
+      testDir: './packages/web-app-calculator/tests/e2e',
+      use: { ...devices['Desktop Chrome'], browserName: 'chromium', ignoreHTTPSErrors: true }
+    },
+    {
+      name: 'calculator-firefox',
+      testDir: './packages/web-app-calculator/tests/e2e',
+      use: { ...devices['Desktop Firefox'], browserName: 'firefox', ignoreHTTPSErrors: true }
+    },
+    {
+      name: 'calculator-webkit',
+      testDir: './packages/web-app-calculator/tests/e2e',
+      use: { ...devices['Desktop Safari'], browserName: 'webkit', ignoreHTTPSErrors: true }
+    },
+    {
+      name: 'bpmn-chromium',
+      testDir: './packages/web-app-bpmn/tests/e2e',
+      use: { ...devices['Desktop Chrome'], browserName: 'chromium', ignoreHTTPSErrors: true }
+    },
+    {
+      name: 'bpmn-firefox',
+      testDir: './packages/web-app-bpmn/tests/e2e',
+      use: { ...devices['Desktop Firefox'], browserName: 'firefox', ignoreHTTPSErrors: true }
+    },
+    {
+      name: 'bpmn-webkit',
+      testDir: './packages/web-app-bpmn/tests/e2e',
+      use: { ...devices['Desktop Safari'], browserName: 'webkit', ignoreHTTPSErrors: true }
+    },
+    {
       name: 'draw-io-chromium',
       testDir: './packages/web-app-draw-io/tests/e2e',
       use: { ...devices['Desktop Chrome'], browserName: 'chromium', ignoreHTTPSErrors: true }
@@ -106,6 +166,26 @@ export default defineConfig({
     {
       name: 'app-maps-webkit',
       testDir: './packages/web-app-maps/tests/e2e',
+      use: { ...devices['Desktop Safari'], browserName: 'webkit', ignoreHTTPSErrors: true }
+    },
+    {
+      name: 'pastebin-chromium',
+      testDir: './packages/web-app-pastebin/tests/e2e',
+      use: {
+        ...devices['Desktop Chrome'],
+        browserName: 'chromium',
+        ignoreHTTPSErrors: true,
+        permissions: ['clipboard-read', 'clipboard-write']
+      }
+    },
+    {
+      name: 'pastebin-firefox',
+      testDir: './packages/web-app-pastebin/tests/e2e',
+      use: { ...devices['Desktop Firefox'], browserName: 'firefox', ignoreHTTPSErrors: true }
+    },
+    {
+      name: 'pastebin-webkit',
+      testDir: './packages/web-app-pastebin/tests/e2e',
       use: { ...devices['Desktop Safari'], browserName: 'webkit', ignoreHTTPSErrors: true }
     }
 

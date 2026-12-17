@@ -1,6 +1,6 @@
 {
   "name": "web-app-importer",
-  "version": "1.0.0",
+  "version": "2.0.2",
   "private": true,
   "description": "OpenCloud Web importer",
   "license": "AGPL-3.0",
@@ -12,17 +12,17 @@
     "test:unit": "NODE_OPTIONS=--unhandled-rejections=throw vitest"
   },
   "dependencies": {
-    "@uppy/dashboard": "^5.0.3",
-    "@uppy/google-drive": "5.0.1",
-    "@uppy/onedrive": "5.0.2",
-    "@uppy/webdav": "1.0.1"
+    "@uppy/dashboard": "^6.0.0",
+    "@uppy/google-drive": "^6.0.0",
+    "@uppy/onedrive": "^6.0.0",
+    "@uppy/webdav": "^2.0.0"
   },
   "devDependencies": {
-    "@opencloud-eu/web-client": "^4.0.0",
-    "@opencloud-eu/web-pkg": "^4.0.0",
-    "@uppy/core": "^5.1.1",
-    "pinia": "^3.0.1",
+    "@opencloud-eu/web-client": "^9.0.0",
+    "@opencloud-eu/web-pkg": "^9.0.0",
+    "@uppy/core": "^6.0.0",
+    "pinia": "^4.0.0",
     "vue": "^3.4.21",
-    "vue3-gettext": "^2.4.0"
+    "vue3-gettext": "^4.0.0"
   }
 }

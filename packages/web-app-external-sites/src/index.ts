@@ -12,6 +12,8 @@ import {
   makeSlug,
   flattenSites
 } from './utils'
+import { fallbackIconColor } from './iconColor'
+import { useGroupMemberships } from './composables/useGroupMemberships'
 
 import '@opencloud-eu/extension-sdk/tailwind.css'
 import App from './App.vue'
@@ -22,6 +24,7 @@ export default defineWebApplication({
     const { $gettext } = useGettext()
 
     const appId = 'external-sites'
+    const { groupMembershipsLoaded } = useGroupMemberships()
 
     const { sites, dashboards, defaultDashboard } =
       ExternalSitesConfigSchema.parse(applicationConfig)
@@ -40,7 +43,9 @@ export default defineWebApplication({
           title: name,
           patchCleanPath: true
         },
-        ...(visibility && { beforeEnter: createVisibilityGuard(visibility) })
+        ...(visibility && {
+          beforeEnter: createVisibilityGuard(visibility, groupMembershipsLoaded)
+        })
       })
     })
 
@@ -65,7 +70,9 @@ export default defineWebApplication({
           patchCleanPath: true,
           entryPoint
         },
-        ...(dashboard.visibility && { beforeEnter: createVisibilityGuard(dashboard.visibility) })
+        ...(dashboard.visibility && {
+          beforeEnter: createVisibilityGuard(dashboard.visibility, groupMembershipsLoaded)
+        })
       })
 
       // Create nested routes for embedded dashboard sites
@@ -88,7 +95,9 @@ export default defineWebApplication({
               title: site.name,
               patchCleanPath: true
             },
-            ...(site.visibility && { beforeEnter: createVisibilityGuard(site.visibility) })
+            ...(site.visibility && {
+              beforeEnter: createVisibilityGuard(site.visibility, groupMembershipsLoaded)
+            })
           })
         })
     })
@@ -113,8 +122,10 @@ export default defineWebApplication({
         id: `${appId}-${s.name}`,
         type: 'appMenuItem' as const,
         label: () => $gettext(s.name),
-        color: s.color,
-        icon: s.icon,
+        color: s.color ?? fallbackIconColor(s.icon),
+        // FIXME: remove the cast once the app is built against a web-pkg that types the icon
+        // of an app menu item as an image icon as well (opencloud-eu/web#3580).
+        icon: s.icon as AppMenuItemExtension['icon'],
         priority: s.priority,
         ...(s.target === 'embedded' && {
           path: urlJoin(appId, encodeURIComponent(makeSlug(s.name)))
@@ -126,9 +137,10 @@ export default defineWebApplication({
         id: `${appId}-dashboard-${dashboard.name}`,
         type: 'appMenuItem' as const,
         label: () => dashboard.name,
-        icon: dashboard.icon || 'grid',
+        // FIXME: remove the cast, see the app menu items of the sites above.
+        icon: (dashboard.icon || 'grid') as AppMenuItemExtension['icon'],
         path: urlJoin(...[appId, dashboard.path].filter(Boolean)),
-        ...(dashboard.color && { color: dashboard.color })
+        color: dashboard.color ?? fallbackIconColor(dashboard.icon || 'grid')
       }))
 
       return [...siteMenuItems, ...dashboardMenuItems]
