@@ -1,53 +1,44 @@
 import { unref, watch, computed, Ref, ComputedRef } from 'vue'
 import { Resource } from '@opencloud-eu/web-client'
-import * as Leaflet from 'leaflet'
-import { LatLngExpression } from 'leaflet'
-import { useLeaflet } from './useLeaflet'
-
-// FIXME: Leaflet types seem broken?!
-const L = Leaflet as any
+import * as maplibregl from 'maplibre-gl'
 
 export const useMapPins = (
   resources: Ref<Resource[]> | ComputedRef<Resource[]>,
-  mapObject: Ref<Leaflet.Map | null>,
-  initialized: Ref<boolean>
+  mapObject: Ref<maplibregl.Map | null>
 ) => {
-  const { createPinIcon } = useLeaflet()
-
   const pinLocations = computed(() => {
     return unref(resources).map(
-      (resource) => [resource.location.latitude, resource.location.longitude] as LatLngExpression
+      (resource) => [resource.location.longitude, resource.location.latitude] as [number, number]
     )
   })
 
   const bounds = computed(() => {
-    const latLngBounds = new L.LatLngBounds()
+    const lngLatBounds = new maplibregl.LngLatBounds()
     unref(pinLocations).forEach((location) => {
-      latLngBounds.extend(location)
+      lngLatBounds.extend(location)
     })
-    return latLngBounds
+    return lngLatBounds
   })
 
-  const pinIcon = createPinIcon()
-  const pins: Leaflet.Marker[] = []
+  const pins: maplibregl.Marker[] = []
   let hasSetInitialView = false
 
   const updatePins = () => {
-    if (!initialized.value || !mapObject.value) return
+    if (!mapObject.value) return
 
     // Remove old pins
-    pins.forEach((pin) => mapObject.value?.removeLayer(pin))
+    pins.forEach((pin) => pin.remove())
     pins.length = 0
 
     // Add new pins
     unref(pinLocations).forEach((p) => {
-      pins.push(L.marker(p, { icon: pinIcon }).addTo(mapObject.value!))
+      pins.push(new maplibregl.Marker().setLngLat(p).addTo(mapObject.value!))
     })
   }
 
   const setView = () => {
-    if (!initialized.value || !mapObject.value) return
-    mapObject.value.invalidateSize()
+    if (!mapObject.value) return
+    mapObject.value.resize()
 
     updatePins()
 
@@ -56,7 +47,8 @@ export const useMapPins = (
       const maxZoom = unref(pinLocations).length > 1 ? 15 : 10
       mapObject.value.fitBounds(unref(bounds), {
         maxZoom,
-        padding: [20, 20]
+        padding: 20,
+        animate: true
       })
       hasSetInitialView = true
     }
@@ -71,13 +63,21 @@ export const useMapPins = (
     }
   )
 
-  // Watch for coordinate changes - update pins without re-fitting bounds
+  // Watch for coordinate changes - pan to new location without re-zooming
   watch(
     pinLocations,
     (newLocations, oldLocations) => {
-      // Only update pins if count stayed the same (coordinates changed)
-      if (newLocations.length === oldLocations?.length) {
+      if (newLocations.length === oldLocations?.length && mapObject.value) {
         updatePins()
+        if (newLocations.length === 1) {
+          mapObject.value.flyTo({ center: newLocations[0], animate: true })
+        } else if (newLocations.length > 1) {
+          mapObject.value.fitBounds(unref(bounds), {
+            maxZoom: 15,
+            padding: 20,
+            animate: true
+          })
+        }
       }
     },
     { deep: true }

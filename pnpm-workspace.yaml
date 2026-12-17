@@ -1,4 +1,34 @@
-prefer-workspace-packages: true
+preferWorkspacePackages: true
 packages:
   - 'packages/*'
   - 'tests/*'
+
+autoInstallPeers: true
+sharedWorkspaceLockfile: true
+minimumReleaseAge: 720
+
+# public so they are picked up by IDEs
+publicHoistPattern:
+  - '*eslint*'
+
+overrides:
+  '@module-federation/vite': '1.14.2'
+  # security updates
+  '@module-federation/dts-plugin>axios': ^1.6.0
+  lodash-es: ^4.18.0
+  '@node-minify/core>glob': ^15.0.0
+  adm-zip: ^0.6.0
+  # Apollon holds React Flow at 12.11.x: 12.12.0 ignores touch pointers on the pane
+  # in its multi-selection mode, so tapping empty canvas no longer clears the
+  # selection. Keep in step with the pin in ls1intum/Apollon's pnpm-workspace.yaml.
+  '@tumaet/apollon>@xyflow/react': 12.11.1
+
+allowBuilds:
+  '@parcel/watcher': true
+  # jspdf transitive (optional Apollon export); postinstall only prints a notice
+  'core-js': false
+minimumReleaseAgeExclude:
+  # Renovate security update: glob@14.0.3
+  - glob@14.0.3
+  # first-party packages
+  - '@opencloud-eu/*'

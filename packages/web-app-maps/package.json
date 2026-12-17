@@ -1,6 +1,6 @@
 {
   "name": "web-app-maps",
-  "version": "1.0.2",
+  "version": "3.2.0",
   "private": true,
   "description": "OpenCloud Web Maps",
   "license": "AGPL-3.0",
@@ -12,18 +12,18 @@
     "test:unit": "NODE_OPTIONS=--unhandled-rejections=throw vitest"
   },
   "devDependencies": {
-    "@types/leaflet": "^1.9.21",
-    "@types/leaflet-gpx": "^1.3.8",
     "vue": "^3.4.21",
-    "vue3-gettext": "^2.4.0"
+    "vue3-gettext": "^4.0.0"
   },
   "dependencies": {
-    "leaflet": "1.9.4",
-    "leaflet-gpx": "2.2.0",
+    "@protomaps/basemaps": "^5.7.0",
+    "@tmcw/togeojson": "^7.0.0",
+    "maplibre-gl": "^6.0.0",
+    "pmtiles": "^4.0.1",
     "zod": "^4.0.17"
   },
   "peerDependencies": {
-    "@opencloud-eu/web-client": "^4.0.0",
-    "@opencloud-eu/web-pkg": "^4.0.0"
+    "@opencloud-eu/web-client": "^9.0.0",
+    "@opencloud-eu/web-pkg": "^9.0.0"
   }
 }

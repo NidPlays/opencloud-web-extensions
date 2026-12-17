@@ -5,15 +5,28 @@ when:
   - event: [pull_request, manual]
 
 variables:
-  - &node_image 'owncloudci/nodejs:22'
-  - &oc_image 'opencloudeu/opencloud-rolling:latest'
-  - &alpine_image 'owncloudci/alpine:latest'
-  - &minio_mc_image 'minio/mc:RELEASE.2021-10-07T04-19-58Z'
-  - &tika_image 'apache/tika:3.2.3.0'
+  - &node_image 'quay.io/opencloudeu/nodejs-ci:24@sha256:57762598c0b524b31621cc69b760cd733dfd05f769be9ac3a076bd9bbc1e87af'
+  - &oc_image 'opencloudeu/opencloud-rolling:9.3.0@sha256:2d3d00e9715293da453c06a5120624eb502fc78ecfe82226da6cb56ff0963278'
+  - &yjs_image 'opencloudeu/yjs:1.1.1@sha256:370ea8387e7896470b0c52d38769359ad5772d79a403d1bb5eb6d047b0789b35'
+  - &alpine_image 'quay.io/opencloudeu/nodejs-alpine-ci:24@sha256:8c8a03f5a3b14031796a02419145bbebf3fa7d7783d2103ff6741182d4e147a4'
+  - &minio_mc_image 'minio/mc:RELEASE.2021-10-07T04-19-58Z@sha256:a1d9629e969a55e5b957dc7656c3ee893a95cf6c5733223fa0283b1f23f7142e'
+  - &tika_image 'apache/tika:4.2.0-2@sha256:0f0fbd7f053a2a9941b816ce6d6974493f5527f40c4d3491f9c2cecec30e612c'
 
 services:
   - name: tika
     image: *tika_image
+  # Relays Yjs updates between clients for collaborative apps. Reached by the
+  # browser through OpenCloud's proxy, see dev/docker/proxy.yaml.
+  - name: yjs
+    image: *yjs_image
+    # The image CMD is relative to its WORKDIR (/app), but woodpecker runs the
+    # container in the workspace, so the entrypoint needs the absolute path.
+    commands:
+      - node /app/src/server.ts
+    environment:
+      PORT: '1234'
+      OPENCLOUD_URL: https://opencloud:9200
+      NODE_TLS_REJECT_UNAUTHORIZED: '0'
 
 steps:
   - name: pnpm-install
@@ -41,7 +54,7 @@ steps:
       IDM_ADMIN_PASSWORD: admin
       PROXY_ENABLE_BASIC_AUTH: True
       WEB_ASSET_APPS_PATH: /woodpecker/apps
-      WEB_UI_CONFIG_FILE: /var/lib/opencloud/web.config.json
+      WEB_OPTION_YJS_SERVER_URL: 'wss://opencloud:9200/yjs'
       # Tika configuration
       FRONTEND_FULL_TEXT_SEARCH_ENABLED: true
       SEARCH_EXTRACTOR_TYPE: tika
@@ -49,7 +62,7 @@ steps:
       SEARCH_EXTRACTOR_CS3SOURCE_INSECURE: true
     commands:
       - cp dev/docker/opencloud.apps.yaml /etc/opencloud/apps.yaml
-      - cp dev/woodpecker/opencloud.web.config.json /var/lib/opencloud/web.config.json
+      - cp dev/docker/proxy.yaml /etc/opencloud/proxy.yaml
       - opencloud init || true && opencloud server
   - name: wait-for-opencloud
     image: *alpine_image

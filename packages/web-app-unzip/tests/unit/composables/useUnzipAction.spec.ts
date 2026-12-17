@@ -1,4 +1,9 @@
-import { useMessages } from '@opencloud-eu/web-pkg'
+import {
+  AppConfigObject,
+  ApplicationSetupOptions,
+  OcMinimalUppyFile,
+  useMessages
+} from '@opencloud-eu/web-pkg'
 import { Resource, SpaceResource } from '@opencloud-eu/web-client'
 import { GetFileContentsResponse } from '@opencloud-eu/web-client/webdav'
 import { defaultComponentMocks, getComposableWrapper } from '@opencloud-eu/web-test-helpers'
@@ -44,6 +49,19 @@ describe('unzip action', () => {
         }
       })
     })
+    it.each([
+      { name: 'archive.tar', mimeType: 'application/x-tar' },
+      { name: 'archive.tar.gz', mimeType: 'application/gzip' },
+      { name: 'archive.tgz', mimeType: 'application/octet-stream' }
+    ])('is true when user can upload and resource is a tar archive (%s)', (resourceData) => {
+      getWrapper({
+        currentFolder: mock<Resource>({ canUpload: () => true }),
+        setup: (action) => {
+          const resource = mock<Resource>(resourceData)
+          expect(unref(action).isVisible({ space, resources: [resource] })).toBeTruthy()
+        }
+      })
+    })
     it('is true when user can upload and resource is a zip file', () => {
       getWrapper({
         currentFolder: mock<Resource>({ canUpload: () => true }),
@@ -55,7 +73,7 @@ describe('unzip action', () => {
     })
   })
   describe('isDisabled', () => {
-    it('is false when the resource is <=64 mb', () => {
+    it('is false when the resource is <=1 GB', () => {
       getWrapper({
         setup: (action) => {
           const resource = mock<Resource>({ size: 1000 })
@@ -63,14 +81,36 @@ describe('unzip action', () => {
         }
       })
     })
-    it('is true when the resource is >64 mb', () => {
+    it('is true when the resource is >1 GB', () => {
       getWrapper({
         setup: (action) => {
-          const resource = mock<Resource>({ size: 65 * 1000000 })
+          const resource = mock<Resource>({ size: 1025 * 1000000 })
           expect(unref(action).isDisabled({ space, resources: [resource] })).toBeTruthy()
         }
       })
     })
+    it('respects the configured maximum size', () => {
+      getWrapper({
+        applicationConfig: { maxArchiveSize: 64000000 },
+        setup: (action) => {
+          const resource = mock<Resource>({ size: 65 * 1000000 })
+          expect(unref(action).isDisabled({ space, resources: [resource] })).toBeTruthy()
+          expect(unref(action).disabledTooltip({ space, resources: [resource] })).toContain('64 MB')
+        }
+      })
+    })
+    it.each([{ maxArchiveSize: 0 }, { maxArchiveSize: -1 }, { maxArchiveSize: 'foo' }])(
+      'falls back to the default maximum size for the invalid config %s',
+      (applicationConfig) => {
+        getWrapper({
+          applicationConfig,
+          setup: (action) => {
+            const resource = mock<Resource>({ size: 1025 * 1000000 })
+            expect(unref(action).isDisabled({ space, resources: [resource] })).toBeTruthy()
+          }
+        })
+      }
+    )
   })
   describe('handler', () => {
     it('shows an error message if an entry is encrypted', () => {
@@ -104,10 +144,12 @@ describe('unzip action', () => {
       })
     })
     it('adds extracted files to the uppy upload queue and closes the zip reader eventually', () => {
-      const zipBlob = new Blob()
+      const zipBlob = new Blob(['content'])
+      const lastModDate = new Date('2026-01-02T03:04:05Z')
       const zipEntry = mock<zip.Entry>({
         encrypted: false,
         filename: 'filename',
+        lastModDate,
         getData: () => Promise.resolve<any>(zipBlob)
       })
 
@@ -120,8 +162,12 @@ describe('unzip action', () => {
           await unref(action).handler({ space, resources: [resource] })
 
           expect($uppyService.addFiles).toHaveBeenCalledWith([
-            expect.objectContaining({ data: zipBlob, name: zipEntry.filename })
+            expect.objectContaining({ name: zipEntry.filename })
           ])
+          const data = ($uppyService.addFiles.mock.calls[0][0][0] as OcMinimalUppyFile).data as File
+          expect(data).toBeInstanceOf(File)
+          expect(data.lastModified).toBe(lastModDate.getTime())
+          expect(data.size).toBe(zipBlob.size)
           expect($uppyService.setUploadFolder).toHaveBeenCalledWith(expect.anything(), rootFolder)
           expect(closeMock).toHaveBeenCalledTimes(1)
         }
@@ -133,7 +179,8 @@ describe('unzip action', () => {
 function getWrapper({
   setup,
   currentFolder = mock<Resource>({ path: '' }),
-  zipEntries = []
+  zipEntries = [],
+  applicationConfig = {}
 }: {
   setup: (
     instance: ReturnType<typeof useUnzipAction>,
@@ -141,6 +188,7 @@ function getWrapper({
   ) => void
   currentFolder?: Resource
   zipEntries?: zip.Entry[]
+  applicationConfig?: AppConfigObject
 }) {
   closeMock = vi.fn()
   getEntriesMock = vi.fn().mockResolvedValue(zipEntries)
@@ -154,7 +202,7 @@ function getWrapper({
   return {
     wrapper: getComposableWrapper(
       () => {
-        const instance = useUnzipAction()
+        const instance = useUnzipAction(mock<ApplicationSetupOptions>({ applicationConfig }))
         setup(instance, mocks)
       },
       {

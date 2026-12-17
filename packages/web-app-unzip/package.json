@@ -1,6 +1,6 @@
 {
   "name": "web-app-unzip",
-  "version": "1.0.4",
+  "version": "2.2.3",
   "private": true,
   "description": "OpenCloud Web unzip",
   "license": "AGPL-3.0",
@@ -12,16 +12,15 @@
     "test:unit": "NODE_OPTIONS=--unhandled-rejections=throw vitest"
   },
   "dependencies": {
-    "@zip.js/zip.js": "2.8.10",
+    "@zip.js/zip.js": "2.27.0",
     "js-untar": "^2.0.0",
     "pako": "^2.1.0"
   },
   "devDependencies": {
-    "@opencloud-eu/web-client": "^4.0.0",
-    "@opencloud-eu/web-pkg": "^4.0.0",
+    "@opencloud-eu/web-client": "^9.0.0",
+    "@opencloud-eu/web-pkg": "^9.0.0",
     "@types/pako": "^2.0.4",
-    "uuid": "^13.0.0",
     "vue": "^3.4.21",
-    "vue3-gettext": "^2.4.0"
+    "vue3-gettext": "^4.0.0"
   }
 }

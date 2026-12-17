@@ -1,6 +1,6 @@
 {
   "name": "web-app-progress-bars",
-  "version": "1.1.0",
+  "version": "2.1.0",
   "private": true,
   "description": "OpenCloud Progress Bars",
   "license": "AGPL-3.0",
@@ -12,9 +12,9 @@
     "test:unit": "NODE_OPTIONS=--unhandled-rejections=throw vitest"
   },
   "devDependencies": {
-    "@opencloud-eu/web-pkg": "^4.0.0",
-    "@vueuse/core": "^14.0.0",
+    "@opencloud-eu/web-pkg": "^9.0.0",
+    "@vueuse/core": "^15.0.0",
     "vue": "^3.4.21",
-    "vue3-gettext": "^2.4.0"
+    "vue3-gettext": "^4.0.0"
   }
 }
