@@ -1,0 +1,138 @@
+name: Release extension zip
+
+# Builds one web extension and attaches it as a zip to a GitHub release on this repo,
+# ready to unpack into OpenCloud's web apps folder (WEB_ASSET_APPS_PATH).
+#
+# Two ways to run it:
+#   - push a tag named <app>-v<version>, for example: git tag unzip-v2.2.3-nid.1 && git push origin unzip-v2.2.3-nid.1
+#   - or use "Run workflow" in the Actions tab, pick the extension and (optionally) a version
+
+on:
+  push:
+    tags:
+      - '*-v*'
+  workflow_dispatch:
+    inputs:
+      app:
+        description: 'Extension to build (folder name without web-app-, e.g. unzip)'
+        required: true
+        type: string
+        default: unzip
+      version:
+        description: 'Release version without v (empty: package version plus -nid.<run number>)'
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-zip-${{ github.ref }}-${{ inputs.app }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Build and release zip
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Work out app and version
+        id: meta
+        env:
+          EVENT: ${{ github.event_name }}
+          TAG: ${{ github.ref_name }}
+          INPUT_APP: ${{ inputs.app }}
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          if [ "$EVENT" = "push" ]; then
+            APP="${TAG%-v*}"
+            VERSION="${TAG##*-v}"
+          else
+            APP="$INPUT_APP"
+            VERSION="$INPUT_VERSION"
+          fi
+          if ! [[ "$APP" =~ ^[a-z0-9-]+$ ]]; then
+            echo "::error::Invalid extension name '$APP'"
+            exit 1
+          fi
+          echo "app=$APP" >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Check the extension exists
+        env:
+          APP: ${{ steps.meta.outputs.app }}
+        run: |
+          if [ ! -f "packages/web-app-$APP/package.json" ]; then
+            echo "::error::No extension at packages/web-app-$APP"
+            exit 1
+          fi
+
+      - name: Fill in the version
+        id: version
+        env:
+          APP: ${{ steps.meta.outputs.app }}
+          VERSION: ${{ steps.meta.outputs.version }}
+          RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          if [ -z "$VERSION" ]; then
+            BASE=$(jq -r .version "packages/web-app-$APP/package.json")
+            VERSION="$BASE-nid.$RUN_NUMBER"
+          fi
+          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::Invalid version '$VERSION', expected something like 2.2.3 or 2.2.3-nid.1"
+            exit 1
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=$APP-v$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build the extension
+        env:
+          APP: ${{ steps.meta.outputs.app }}
+        run: pnpm --filter "web-app-$APP..." build
+
+      - name: Make the zip
+        env:
+          APP: ${{ steps.meta.outputs.app }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          mkdir apps
+          cp -r "packages/web-app-$APP/dist" "apps/$APP"
+          cd apps
+          zip -r "$APP-$VERSION.zip" "$APP"
+          sha256sum "$APP-$VERSION.zip" > "$APP-$VERSION.zip.sha256"
+          cat "$APP-$VERSION.zip.sha256"
+
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APP: ${{ steps.meta.outputs.app }}
+          VERSION: ${{ steps.version.outputs.version }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          PRERELEASE=""
+          if [[ "$VERSION" =~ -(alpha|beta|rc)\. ]]; then
+            PRERELEASE="--prerelease"
+          fi
+          gh release create "$TAG" \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "$APP $VERSION" \
+            --notes "Built from $GITHUB_SHA. Unpack the zip into OpenCloud's web apps folder." \
+            $PRERELEASE \
+            "apps/$APP-$VERSION.zip" "apps/$APP-$VERSION.zip.sha256"
